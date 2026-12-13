@@ -1,0 +1,50 @@
+stages:
+  validate:
+    cmd: .venv/bin/python -m diamond.validate
+    deps:
+      - data/raw/diamonds.csv
+      - src/diamond/config.py
+      - src/diamond/data.py
+      - src/diamond/preprocess.py
+      - src/diamond/validate.py
+      - requirements.txt
+      - pyproject.toml
+    outs:
+      - data/processed/validation.json
+  train:
+    cmd: OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 LOKY_MAX_CPU_COUNT=2 .venv/bin/python -m diamond.train
+    deps:
+      - data/processed/validation.json
+      - data/raw/diamonds.csv
+      - src/diamond/config.py
+      - src/diamond/data.py
+      - src/diamond/preprocess.py
+      - src/diamond/train.py
+      - src/diamond/tracking.py
+      - requirements.txt
+      - pyproject.toml
+    params:
+      - seed
+      - test_size
+      - model
+    outs:
+      - models/diamond_pipeline.joblib
+  evaluate:
+    cmd: OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 LOKY_MAX_CPU_COUNT=2 .venv/bin/python -m diamond.evaluate
+    deps:
+      - models/diamond_pipeline.joblib
+      - data/raw/diamonds.csv
+      - src/diamond/config.py
+      - src/diamond/data.py
+      - src/diamond/preprocess.py
+      - src/diamond/train.py
+      - src/diamond/evaluate.py
+      - src/diamond/tracking.py
+      - requirements.txt
+      - pyproject.toml
+    params:
+      - seed
+      - test_size
+    metrics:
+      - models/metrics.json:
+          cache: false

@@ -1,0 +1,44 @@
+# Notebook, Stage 3 data tools, Stage 4 experiment tracking, and code-quality tools. Compile for Python 3.12.
+numpy==2.4.6
+pandas==3.0.6
+scipy==1.17.1
+scikit-learn==1.7.2
+joblib==1.6.0
+matplotlib==3.11.2
+seaborn==0.13.2
+jupyterlab==4.6.4
+nbconvert==7.17.1
+nbclient==0.11.0
+ipykernel==7.4.0
+pyyaml==6.0.3
+pytest==9.1.1
+black==26.5.1
+ruff==0.16.5
+pre-commit==4.6.2
+pre-commit-hooks==6.0.0
+setuptools==84.0.0
+pip==26.2.1
+dvc==3.67.1
+pandera[pandas]==0.33.1
+mlflow==3.16.1
+prefect==3.8.7
+# Prefect 3.8.7 scheduler bulk inserts fail with SQLAlchemy 2.1.4.
+sqlalchemy==2.0.54
+
+# Stage 6 API and batch serving (existing resolved versions, now direct pins).
+fastapi==0.143.0
+pydantic==2.13.5
+uvicorn==0.54.0
+httpx==0.28.1
+
+# Stage 10 cloud: DVC's S3 remote, the S3 client MLflow uses for artifacts, the Lambda adapter
+# (the tests import api/lambda_handler.py), and the Lambda runtime client. Every serving pin is
+# also a training pin, so the image and your laptop resolve the same versions (Stage 7 test).
+dvc-s3==3.3.0
+# boto3 matches the botocore that aiobotocore (under dvc-s3) accepts; 1.43.116 is too new.
+boto3==1.43.106
+mangum==0.22.0
+awslambdaric==4.2.2
+
+prometheus-fastapi-instrumentator==8.1.0
+evidently==0.7.23

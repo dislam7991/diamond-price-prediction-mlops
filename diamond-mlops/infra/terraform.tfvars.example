@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (ignored by Git) and fill in after the first apply and push.
+# image_uri    = "<account-id>.dkr.ecr.us-east-1.amazonaws.com/diamond-api@sha256:<digest>"
+# ci_user_name = "<the IAM user whose keys GitHub Actions uses>"
+# function_url_auth_type = "NONE"

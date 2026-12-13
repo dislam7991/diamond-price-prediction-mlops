@@ -1,0 +1,124 @@
+# Stage 9. Continuous delivery: after Diamond CI passes on `main`, build the API image from that
+# commit and push it to ECR, tagged with the commit (scripts/push_ecr.sh, Stage 7).
+# `workflow_run` starts this workflow when a Diamond CI run on `main` completes; the job runs only
+# when that run succeeded, so a red gate on `main` never ships an image. A manual run is allowed
+# from `main` only.
+# The job waits for the `production` environment. Add yourself as a required reviewer in
+# Settings > Environments > production, and every push to ECR needs your approval first.
+# GitHub creates the environment on the first run. Protection rules need a public
+# repository or GitHub Pro (checked 2026-10-20).
+#
+# Setup:
+#   Repository variable ECR_REPOSITORY: the Stage 7 repository URI,
+#     <account-id>.dkr.ecr.<region>.amazonaws.com/diamond-api. Without it the job is skipped,
+#     so the workflow stays green on a clone that has no AWS account.
+#   Environment secrets AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY: the Stage 7 IAM user with
+#     the ECR push policy. Secrets never appear in the log; GitHub masks them.
+#   Best practice, named only: OpenID Connect (aws-actions/configure-aws-credentials with
+#     role-to-assume) replaces stored keys with a short-lived role session.
+#
+# Stage 10 adds the deploy. After the API image, the job fetches the champion's
+# export from S3, builds the release image, pushes it, and points Lambda at its digest.
+# Repository variables, from `terraform output` (infra/):
+#   AWS_REGION       the region of the infrastructure, for example us-east-1.
+#   MODEL_BUCKET     bucket_name. The export of the version in models/champion.json must be
+#                    at s3://<bucket>/releases/v<N>/ (scripts/fetch_release.sh).
+#   LAMBDA_FUNCTION  function_name. Without it the job stops after the API image, as in Stage 9.
+#   The IAM user needs the diamond-ci-deploy policy that Terraform creates.
+# A rollback: bash scripts/deploy_lambda.sh <function> <previous image>, from your laptop.
+#
+# Concurrency (Stage 10): one run at a time updates the function. Two overlapping updates can
+# fail, and an older run that finishes last would replace a newer release. The job-level group
+# uses `queue: max`, so every merge still gets its own run and its own approval: up to 100 wait
+# in turn, none is cancelled (GitHub "Control the concurrency of workflows and jobs"). GitHub does
+# not promise the order, so the deploy also checks that main still has the commit's project files.
+# Tags differ per commit, so two pushes cannot collide.
+name: Diamond CD
+on:
+  workflow_run:
+    workflows: [Diamond CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    # Only from main, only after a green push-triggered CI run (not the Monday schedule), and
+    # only where ECR is configured.
+    if: >-
+      vars.ECR_REPOSITORY != ''
+      && github.ref == 'refs/heads/main'
+      && (github.event_name == 'workflow_dispatch'
+          || (github.event.workflow_run.conclusion == 'success'
+              && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production
+    concurrency:
+      group: diamond-cd-production
+      cancel-in-progress: false
+      queue: max
+    defaults:
+      run:
+        working-directory: diamond-mlops
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      # The commit CI tested. For a manual run, the head of main.
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+      AWS_DEFAULT_REGION: ${{ vars.AWS_REGION }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Build the image from the tested commit
+        run: make image
+      - name: The image names the commit it was built from
+        run: |
+          revision=$(docker image inspect diamond-api:local --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')
+          echo "Image revision: $revision"
+          test "$revision" = "$COMMIT"
+      - name: Push to ECR, tagged with the commit
+        # The AWS CLI on the runner reads the two environment variables above. The script
+        # logs in with a 12-hour token through stdin, pushes, prints the digest, and logs out.
+        run: bash scripts/push_ecr.sh "${{ vars.ECR_REPOSITORY }}"
+      # Stage 10: the deploy. Every step below runs only where LAMBDA_FUNCTION is set.
+      - name: Fetch the champion's export from S3
+        id: release
+        if: vars.LAMBDA_FUNCTION != ''
+        run: |
+          dir=$(bash scripts/fetch_release.sh "${{ vars.MODEL_BUCKET }}" | tail -n 1)
+          version=$(python3 -c "import json; print(json.load(open('models/champion.json'))['version'])")
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build the release image (the API image plus that export)
+        if: vars.LAMBDA_FUNCTION != ''
+        run: >-
+          make lambda-release PYTHON=python3
+          RELEASE_TAG=v${{ steps.release.outputs.version }}
+          BUNDLE=${{ steps.release.outputs.dir }}
+      - name: Push the release image, tagged with the commit and the model version
+        id: push
+        if: vars.LAMBDA_FUNCTION != ''
+        run: |
+          bash scripts/push_ecr.sh "${{ vars.ECR_REPOSITORY }}" "diamond-api:lambda-v${{ steps.release.outputs.version }}" | tee push.log
+          echo "image=$(sed -n 's/^Digest: //p' push.log)" >> "$GITHUB_OUTPUT"
+      - name: Skip a stale release (main has newer project files)
+        id: current
+        if: vars.LAMBDA_FUNCTION != ''
+        # The project files on main now, against the tested commit. When they differ, a newer
+        # merge exists and its own run deploys it; this run must not replace it.
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          if git diff --quiet "$COMMIT" FETCH_HEAD -- . ../.github/workflows/ci.yml; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main has newer project files than $COMMIT; its run deploys them."
+          fi
+      - name: Point Lambda at the new digest and check /health
+        if: vars.LAMBDA_FUNCTION != '' && steps.current.outputs.deploy == 'true'
+        run: >-
+          bash scripts/deploy_lambda.sh "${{ vars.LAMBDA_FUNCTION }}"
+          "${{ steps.push.outputs.image }}" "${{ steps.release.outputs.version }}"

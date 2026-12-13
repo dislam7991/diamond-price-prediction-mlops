@@ -1,0 +1,146 @@
+schema: '2.0'
+stages:
+  validate:
+    cmd: .venv/bin/python -m diamond.validate
+    deps:
+    - path: data/raw/diamonds.csv
+      hash: md5
+      md5: d25dba43d0c7286e246a5e05e8e13605
+      size: 2571905
+    - path: pyproject.toml
+      hash: md5
+      md5: 503a0c13e77c40c8129dd8ecd677eb1b
+      size: 1149
+    - path: requirements.txt
+      hash: md5
+      md5: 1f9de67b4cee5fb6a1b97a3143a7ec59
+      size: 378524
+    - path: src/diamond/config.py
+      hash: md5
+      md5: 9ca51ea3cbae4e25b264b1926df76e40
+      size: 2151
+    - path: src/diamond/data.py
+      hash: md5
+      md5: 9fa0cdc21c22677b5dfba6b9bb5479ad
+      size: 664
+    - path: src/diamond/preprocess.py
+      hash: md5
+      md5: f1511004b4a49e54739507777f0db4ba
+      size: 1715
+    - path: src/diamond/validate.py
+      hash: md5
+      md5: 07d0b3f787ab748e8dfa10fc619241af
+      size: 2350
+    outs:
+    - path: data/processed/validation.json
+      hash: md5
+      md5: c7e14c5951878ec7e668b1bbf830cb66
+      size: 216
+  train:
+    cmd: OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 
+      LOKY_MAX_CPU_COUNT=2 .venv/bin/python -m diamond.train
+    deps:
+    - path: data/processed/validation.json
+      hash: md5
+      md5: c7e14c5951878ec7e668b1bbf830cb66
+      size: 216
+    - path: data/raw/diamonds.csv
+      hash: md5
+      md5: d25dba43d0c7286e246a5e05e8e13605
+      size: 2571905
+    - path: pyproject.toml
+      hash: md5
+      md5: 503a0c13e77c40c8129dd8ecd677eb1b
+      size: 1149
+    - path: requirements.txt
+      hash: md5
+      md5: 1f9de67b4cee5fb6a1b97a3143a7ec59
+      size: 378524
+    - path: src/diamond/config.py
+      hash: md5
+      md5: 9ca51ea3cbae4e25b264b1926df76e40
+      size: 2151
+    - path: src/diamond/data.py
+      hash: md5
+      md5: 9fa0cdc21c22677b5dfba6b9bb5479ad
+      size: 664
+    - path: src/diamond/preprocess.py
+      hash: md5
+      md5: f1511004b4a49e54739507777f0db4ba
+      size: 1715
+    - path: src/diamond/tracking.py
+      hash: md5
+      md5: 6d7a3b3362d68275b244dce3d5ac5141
+      size: 3708
+    - path: src/diamond/train.py
+      hash: md5
+      md5: 5901794fb05391490fef506a0e93ef71
+      size: 6934
+    params:
+      params.yaml:
+        model:
+          name: HistGradientBoosting
+          params:
+            max_iter: 400
+            learning_rate: 0.05
+            max_depth:
+        seed: 42
+        test_size: 0.2
+    outs:
+    - path: models/diamond_pipeline.joblib
+      hash: md5
+      md5: 02bfa4cbcb6f1aad409fdcdc0b9733a3
+      size: 881633
+  evaluate:
+    cmd: OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 
+      LOKY_MAX_CPU_COUNT=2 .venv/bin/python -m diamond.evaluate
+    deps:
+    - path: data/raw/diamonds.csv
+      hash: md5
+      md5: d25dba43d0c7286e246a5e05e8e13605
+      size: 2571905
+    - path: models/diamond_pipeline.joblib
+      hash: md5
+      md5: 02bfa4cbcb6f1aad409fdcdc0b9733a3
+      size: 881633
+    - path: pyproject.toml
+      hash: md5
+      md5: 503a0c13e77c40c8129dd8ecd677eb1b
+      size: 1149
+    - path: requirements.txt
+      hash: md5
+      md5: 1f9de67b4cee5fb6a1b97a3143a7ec59
+      size: 378524
+    - path: src/diamond/config.py
+      hash: md5
+      md5: 9ca51ea3cbae4e25b264b1926df76e40
+      size: 2151
+    - path: src/diamond/data.py
+      hash: md5
+      md5: 9fa0cdc21c22677b5dfba6b9bb5479ad
+      size: 664
+    - path: src/diamond/evaluate.py
+      hash: md5
+      md5: ed4e00003e52a1508c122773303cbfc0
+      size: 4674
+    - path: src/diamond/preprocess.py
+      hash: md5
+      md5: f1511004b4a49e54739507777f0db4ba
+      size: 1715
+    - path: src/diamond/tracking.py
+      hash: md5
+      md5: 6d7a3b3362d68275b244dce3d5ac5141
+      size: 3708
+    - path: src/diamond/train.py
+      hash: md5
+      md5: 5901794fb05391490fef506a0e93ef71
+      size: 6934
+    params:
+      params.yaml:
+        seed: 42
+        test_size: 0.2
+    outs:
+    - path: models/metrics.json
+      hash: md5
+      md5: a09be9c4e7c1ba666c4f6afd5277e4b3
+      size: 373

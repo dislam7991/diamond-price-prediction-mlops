@@ -1,0 +1,59 @@
+[project]
+name = "diamond-mlops"
+version = "0.9.0"
+description = "Diamond price prediction: a complete MLOps reference project"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy==2.4.6",
+    "pandas==3.0.6",
+    "scipy==1.17.1",
+    "scikit-learn==1.7.2",
+    "joblib==1.6.0",
+    "pyyaml==6.0.3",
+    "dvc==3.67.1",
+    "pandera[pandas]==0.33.1",
+    "mlflow==3.16.1",
+    "prefect==3.8.7",
+    "sqlalchemy==2.0.54",
+    "fastapi==0.143.0",
+    "pydantic==2.13.5",
+    "uvicorn==0.54.0",
+    "httpx==0.28.1",
+    "evidently==0.7.23",
+    "prometheus-fastapi-instrumentator==8.1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.1.1",
+    "black==26.5.1",
+    "ruff==0.16.5",
+    "pre-commit==4.6.2",
+    "pre-commit-hooks==6.0.0",
+]
+
+[build-system]
+requires = ["setuptools==84.0.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["diamond", "api", "scripts"]
+
+[tool.setuptools.package-dir]
+diamond = "src/diamond"
+api = "api"
+scripts = "scripts"
+
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

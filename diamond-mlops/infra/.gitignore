@@ -1,0 +1,9 @@
+# Stage 10. Local Terraform state names real resources in your account: never commit it.
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+# Your image_uri and ci_user_name. Account-specific, so each person keeps their own.
+terraform.tfvars
+*.auto.tfvars
+# Commit .terraform.lock.hcl: it pins the provider checksums.

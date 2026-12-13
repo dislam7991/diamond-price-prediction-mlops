@@ -1,0 +1,12 @@
+# Settings the pods read at start. The release image carries the model export at
+# /models/champion but sets no environment: configuration comes from the cluster,
+# never from the image (Stage 7). Change a value here, then `kubectl rollout restart`;
+# running pods do not see ConfigMap changes by themselves.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: diamond-api-config
+  namespace: diamond
+data:
+  # Offline delivery (Stage 6): load the export inside the image, make no registry call.
+  DIAMOND_MODEL_BUNDLE: /models/champion

@@ -1,0 +1,11 @@
+# Use Linux line endings (LF) in text files on every computer, Windows included.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pkl binary
+*.joblib binary
+*.sh text eol=lf
+*.py text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+Makefile text eol=lf

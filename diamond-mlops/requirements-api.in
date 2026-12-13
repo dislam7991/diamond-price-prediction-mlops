@@ -1,0 +1,26 @@
+# Stage 7 serving image: only what api/ and scripts/batch_score.py import at run time.
+# Versions are constrained to requirements.txt, so the container predicts with the
+# same numerical stack as the training environment. Compile for Python 3.12:
+#   uv pip compile --universal --python-version 3.12 --generate-hashes \
+#       -c requirements.txt requirements-api.in -o requirements-api.txt
+numpy==2.4.6
+pandas==3.0.6
+scipy==1.17.1
+scikit-learn==1.7.2
+joblib==1.6.0
+pyyaml==6.0.3
+# mlflow-skinny is the client only: no server, UI, or SQL dependencies.
+mlflow-skinny==3.16.1
+# MLflow 3 saves scikit-learn models with skops; the loader needs it.
+skops==0.16.0
+fastapi==0.143.0
+pydantic==2.13.5
+uvicorn==0.54.0
+# Build backend for `pip install --no-build-isolation .` in the builder stage.
+setuptools==84.0.0
+# Stage 10 Lambda: Mangum turns a function URL event into an ASGI request for the same app;
+# awslambdaric is the runtime interface client a non-AWS base image needs (AWS docs, checked 2026-10-21).
+mangum==0.22.0
+awslambdaric==4.2.2
+
+prometheus-fastapi-instrumentator==8.1.0

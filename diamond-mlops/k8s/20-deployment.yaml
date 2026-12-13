@@ -1,0 +1,93 @@
+# The stable track of the diamond API: three identical pods behind one Service.
+# A Deployment owns a ReplicaSet per revision; the ReplicaSet keeps the pod count.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: diamond-api
+  namespace: diamond
+  labels:
+    app: diamond-api
+    track: stable
+spec:
+  replicas: 3
+  # The HPA (30-hpa.yaml) also sets the count. Re-applying this file resets it to 3
+  # for a moment; the HPA then corrects it.
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: diamond-api
+      track: stable
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # Start one new pod, wait until it is ready, then stop one old pod. The pod
+      # count never drops below the desired count, so no request finds zero pods.
+      maxSurge: 1
+      maxUnavailable: 0
+  # A new pod counts as available only after it has been ready for this long.
+  minReadySeconds: 5
+  template:
+    metadata:
+      labels:
+        app: diamond-api
+        track: stable
+    spec:
+      # Longer than preStop plus the slowest request. Then the kubelet sends SIGKILL.
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: api
+          # Loaded with `minikube image load`. IfNotPresent uses that copy and never
+          # asks a registry for it. Stage 10 replaces this with the ECR digest.
+          image: diamond-api:v1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: diamond-api-config
+            - secretRef:
+                name: diamond-api-secret
+                optional: true
+          # Readiness gates traffic: /health answers 200 only after the model loaded and
+          # passed a sample prediction (Stage 6). An unready pod gets no requests.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # Liveness restarts a hung process. It must not test the model: a pod whose
+          # model failed to load stays running and unready, so you can read its logs.
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # Requests are what the scheduler reserves and what the HPA measures against.
+          # Limits cap one pod. Measured Oct 2026: about 160 MiB, idle and under load.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          lifecycle:
+            preStop:
+              # Endpoint removal and SIGTERM start at the same time. The pause keeps the
+              # old pod answering while every node stops sending it new connections.
+              exec:
+                command: ["sleep", "5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

@@ -1,0 +1,32 @@
+.venv/
+.env
+.env.*
+__pycache__/
+.ipynb_checkpoints/
+notebooks/executed/
+models/*
+!models/metrics.json
+!models/champion.json
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+# MLflow (Stage 4): local tracking database and model files. Never commit them.
+mlflow.db
+mlartifacts/
+mlruns/
+# Prefect acceptance logs and local state.
+orchestration-evidence/
+.prefect/
+
+# Stage 10: the Lambda runtime interface emulator, copied by scripts/check_lambda_local.sh.
+.lambda-rie/
+
+# Stage 10: the tracking store whose artifacts live in S3 (make mlflow-s3).
+mlflow-s3.db
+
+# Stage 11: local prediction records and generated reports.
+monitoring/state/
+monitoring/reports/
+monitoring/traffic/

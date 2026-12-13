@@ -1,0 +1,14 @@
+{
+  "registered_model": "diamond-price",
+  "version": 1,
+  "run_id": "987c0019d5d441cabd7a78aba2dd8047",
+  "mae": 279.292629032577,
+  "rmse": 524.9243546483148,
+  "r2": 0.982563973914643,
+  "seed": 42,
+  "test_size": 0.2,
+  "data_md5": "d25dba43d0c7286e246a5e05e8e13605",
+  "git_commit": "241ea48f3451926476524c954fa7e8e67d7f961f",
+  "promoted_at": "2026-10-20T16:30:52+00:00",
+  "promotion_reason": "MAE 279.29, R2 0.9826; first champion"
+}

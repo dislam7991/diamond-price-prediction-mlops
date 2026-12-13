@@ -1,0 +1,20 @@
+# One stable name and IP in front of every ready pod with label app=diamond-api,
+# whichever track or revision it belongs to. Inside the cluster the name is
+# diamond-api.diamond.svc.cluster.local. NodePort also opens the port on the node, which
+# `minikube service diamond-api -n diamond --url` turns into a local URL.
+apiVersion: v1
+kind: Service
+metadata:
+  name: diamond-api
+  namespace: diamond
+  labels:
+    app: diamond-api
+spec:
+  type: NodePort
+  selector:
+    app: diamond-api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      nodePort: 30080

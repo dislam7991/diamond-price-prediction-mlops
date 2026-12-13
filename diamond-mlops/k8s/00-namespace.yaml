@@ -1,0 +1,9 @@
+# Stage 8: every diamond object lives in one namespace, so one command removes them all:
+# `kubectl delete namespace diamond`. kubectl applies a directory in file-name order,
+# so this file sorts first; the other files need the namespace to exist.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: diamond
+  labels:
+    app.kubernetes.io/part-of: diamond-mlops

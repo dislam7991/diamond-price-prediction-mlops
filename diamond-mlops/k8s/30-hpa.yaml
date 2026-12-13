@@ -1,0 +1,24 @@
+# More pods when the average CPU use passes half of each pod's request (50 millicores).
+# Needs metrics-server (`minikube addons enable metrics-server`) and the CPU request in
+# 20-deployment.yaml; without either, TARGETS stays <unknown>. Scale-down waits five
+# minutes after the last load (the default stabilization window). The HPA owns the
+# stable pod count: `kubectl scale` on the Deployment is undone within a minute.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: diamond-api
+  namespace: diamond
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: diamond-api
+  minReplicas: 3
+  maxReplicas: 9
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50

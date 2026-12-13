@@ -1,0 +1,36 @@
+# Stage 7: keep the build context small and keep local state out of the image.
+# Data, models, and tracking files are provisioned at run time, never baked in.
+.venv/
+.git/
+.dvc/
+data/
+models/
+mlflow.db
+mlartifacts/
+mlruns/
+notebooks/
+orchestration-evidence/
+.prefect/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.env
+.env.*
+docs/
+docker/
+k8s/
+examples/
+tests/
+Dockerfile
+docker-compose.yml
+# Stage 10: Terraform state and providers, and the Lambda emulator, never enter an image.
+infra/
+.lambda-rie/
+
+monitoring/state/
+monitoring/reports/
+monitoring/traffic/

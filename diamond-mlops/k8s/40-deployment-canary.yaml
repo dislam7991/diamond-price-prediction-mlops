@@ -1,0 +1,75 @@
+# The canary track: the next release, parked at zero pods. It shares the app label,
+# so the Service sends it traffic as soon as it has a ready pod. A canary release is
+# one canary pod next to 9 stable pods, about 10 percent of the requests; every answer
+# names its model_version. The HPA owns the stable count, so raise its floor to 9
+# (`kubectl patch hpa`) instead of `kubectl scale`, which the HPA undoes within a minute.
+# Promote by changing the image in 20-deployment.yaml; retire by scaling back to 0.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: diamond-api-canary
+  namespace: diamond
+  labels:
+    app: diamond-api
+    track: canary
+spec:
+  replicas: 0
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: diamond-api
+      track: canary
+  template:
+    metadata:
+      labels:
+        app: diamond-api
+        track: canary
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: api
+          image: diamond-api:v2
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: diamond-api-config
+            - secretRef:
+                name: diamond-api-secret
+                optional: true
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

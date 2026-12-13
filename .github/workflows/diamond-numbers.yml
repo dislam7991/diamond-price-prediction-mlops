@@ -1,0 +1,65 @@
+name: Diamond reference numbers
+on:
+  # Pushes to `main` only; a branch push is already tested by its pull request.
+  push:
+    branches: [main]
+    paths:
+      - 'diamond-mlops/**'
+      - '.github/workflows/diamond-numbers.yml'
+  pull_request:
+    paths:
+      - 'diamond-mlops/**'
+      - '.github/workflows/diamond-numbers.yml'
+  workflow_dispatch:
+# A new push to a pull request cancels its older run. Runs on `main` are never cancelled.
+concurrency:
+  group: numbers-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  reference-numbers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: diamond-mlops
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12.14'
+      - name: Install locked environment
+        run: make install
+      - name: Restore baseline data when DVC tracking is present
+        run: |
+          if [ ! -f data/raw/diamonds.csv ] && [ -f scripts/bootstrap_data.py ]; then
+            .venv/bin/python scripts/bootstrap_data.py
+          fi
+      - name: Train and evaluate
+        run: make train && make evaluate
+      - name: Verify reference metrics
+        run: |
+          .venv/bin/python - <<'PY'
+          import json
+          import math
+          from pathlib import Path
+
+          expected = {
+              "mae": 279.29262903257705,
+              "rmse": 524.9243546483148,
+              "r2": 0.982563973914643,
+          }
+          metrics = json.loads(Path("models/metrics.json").read_text())
+          failures = []
+          for name, reference in expected.items():
+              actual = metrics[name]
+              if not math.isfinite(actual) or abs(actual - reference) >= 1e-6:
+                  failures.append(f"{name}: expected {reference}, got {actual}")
+              print(f"{name}: {actual}; reference: {reference}")
+          if failures:
+              raise SystemExit("Reference metrics changed:\n" + "\n".join(failures))
+          print("PASS: all reference metrics differ by less than 1e-6.")
+          PY

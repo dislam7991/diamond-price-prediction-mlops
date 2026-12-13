@@ -1,0 +1,55 @@
+# Stage 7: the API and its model registry as one stack.
+# Images are pinned by digest (checked 2026-10-16). Both ports bind to localhost only.
+# Start order: `docker compose up -d mlflow`, train and register against it, then
+# `docker compose up -d --build api`. See README.md, "Stage 7".
+services:
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.16.1@sha256:06058cc872276873e9759c635e773342aca4731e240f6d20d88ea43774083984
+    # The server proxies artifact uploads and downloads, so clients need no shared disk.
+    command:
+      - mlflow
+      - server
+      - --backend-store-uri
+      - sqlite:////mlflow/mlflow.db
+      - --artifacts-destination
+      - /mlflow/artifacts
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+      # MLflow 3 rejects unknown Host headers (DNS rebinding guard). The api container
+      # calls this service by its name, so that name must be allowed (checked 2026-10-16).
+      - --allowed-hosts
+      - localhost:*,127.0.0.1:*,mlflow:*
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      # Runs, registered models, and artifacts survive `docker compose down`.
+      # `docker compose down -v` deletes them.
+      - mlflow-data:/mlflow
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      start_period: 30s
+      retries: 3
+  api:
+    build:
+      context: .
+      args:
+        # `make up` exports GIT_REVISION. A plain `docker compose up --build` labels
+        # the image `unknown`, and the push script then asks for `make image`.
+        GIT_REVISION: ${GIT_REVISION:-unknown}
+    image: diamond-api:local
+    # AWS runs amd64 (Stage 10). Apple Silicon runs this image through emulation.
+    platform: linux/amd64
+    environment:
+      # The service name is the hostname on the Compose network.
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      mlflow:
+        condition: service_healthy
+volumes:
+  mlflow-data:
