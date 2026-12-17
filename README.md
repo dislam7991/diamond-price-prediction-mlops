@@ -5,7 +5,7 @@ around the model that a running service needs. MLOps (machine learning operation
 set of practices that keep a model reliable after training: repeatable training, automatic
 checks, deployment, monitoring, and recovery.
 
-The model is small on purpose. The work is in the system around it.
+The model is small on purpose. The focus is in the system around it that keeps it operational, reliable, scalable, and resilient.
 
 ## What the project does
 
