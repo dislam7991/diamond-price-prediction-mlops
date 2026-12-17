@@ -10,7 +10,7 @@ The model is small on purpose. The focus is in the system around it that keeps i
 ## What the project does
 
 1. A script checks the data against a set of rules before training starts.
-2. A training script fits the model and measures its error on rows that it never saw.
+2. A training script fits the model and measures its error on rows of data unseen in training data.
 3. A model registry stores each trained model. A registry is a list of model versions, with a label on the approved one.
 4. A web API returns a price for one diamond or for a file of diamonds. An API (application programming interface) is a program that answers requests from other programs.
 5. A container image packages the API so that it runs the same way on every machine.
